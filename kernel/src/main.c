@@ -7,6 +7,7 @@
 
 #include "terminal.h"
 #include "kprintf.h"
+#include "keyboard.h"
 
 __attribute__((used, section(".limine_requests")))
 static volatile uint64_t limine_base_revision[] =
@@ -65,5 +66,10 @@ void kmain(void)
     kprintf("ABCDE\b\bXY\n");
     kprintf("Hello eL");
     kprintf("\nSymbols: _ = + * , ; ( ) [ ] < > %% # ' \"\n");
+    kprintf("\nType something:\n");
+    for (;;) {
+        char c = keyboard_getchar();
+        terminal_putchar(c);
+    }
     hcf();
 }
