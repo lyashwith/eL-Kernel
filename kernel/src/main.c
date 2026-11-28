@@ -64,5 +64,6 @@ void kmain(void)
     kprintf("Testing\rDone!  \n");
     kprintf("ABCDE\b\bXY\n");
     kprintf("Hello eL");
+    kprintf("\nSymbols: _ = + * , ; ( ) [ ] < > %% # ' \"\n");
     hcf();
 }

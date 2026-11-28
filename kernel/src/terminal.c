@@ -130,13 +130,29 @@ static void newline(void)
 
 static const uint8_t *get_glyph(char c)
 {
-    static const uint8_t blank[7] = {0,0,0,0,0,0,0};
-    static const uint8_t dash[7]  = {0,0,0,31,0,0,0};
-    static const uint8_t dot[7]   = {0,0,0,0,0,12,12};
-    static const uint8_t colon[7] = {0,12,12,0,12,12,0};
-    static const uint8_t slash[7] = {1,2,2,4,8,8,16};
-    static const uint8_t question[7] = {14,17,1,2,4,0,4};
+    static const uint8_t blank[7]       = {0,0,0,0,0,0,0};
+    static const uint8_t dash[7]        = {0,0,0,31,0,0,0};
+    static const uint8_t dot[7]         = {0,0,0,0,0,12,12};
+    static const uint8_t colon[7]       = {0,12,12,0,12,12,0};
+    static const uint8_t slash[7]       = {1,2,2,4,8,8,16};
+    static const uint8_t question[7]    = {14,17,1,2,4,0,4};
     static const uint8_t exclamation[7] = {4,4,4,4,4,0,4};
+    static const uint8_t underscore[7]  = {0,0,0,0,0,0,31};
+    static const uint8_t equals[7]      = {0,0,31,0,31,0,0};
+    static const uint8_t plus[7]        = {0,4,4,31,4,4,0};
+    static const uint8_t asterisk[7]    = {0,21,14,31,14,21,0};
+    static const uint8_t comma[7]       = {0,0,0,0,12,4,8};
+    static const uint8_t semicolon[7]   = {0,12,12,0,12,4,8};
+    static const uint8_t lparen[7]      = {2,4,8,8,8,4,2};
+    static const uint8_t rparen[7]      = {8,4,2,2,2,4,8};
+    static const uint8_t lbracket[7]    = {14,8,8,8,8,8,14};
+    static const uint8_t rbracket[7]    = {14,2,2,2,2,2,14};
+    static const uint8_t lt[7]          = {2,4,8,16,8,4,2};
+    static const uint8_t gt[7]          = {8,4,2,1,2,4,8};
+    static const uint8_t percent[7]     = {25,25,2,4,8,19,19};
+    static const uint8_t hash[7]        = {10,10,31,10,31,10,10};
+    static const uint8_t quote[7]       = {4,4,8,0,0,0,0};
+    static const uint8_t dquote[7]      = {10,10,20,0,0,0,0};
 
     if (c >= 'a' && c <= 'z') {
         c -= ('a' - 'A');
@@ -151,22 +167,30 @@ static const uint8_t *get_glyph(char c)
     }
 
     switch (c) {
-        case ' ':
-            return blank;
-        case '-':
-            return dash;
-        case '.':
-            return dot;
-        case ':':
-            return colon;
-        case '/':
-            return slash;
-        case '?':
-            return question;
-        case '!':
-            return exclamation;
-        default:
-            return question;
+        case ' ':  return blank;
+        case '-':  return dash;
+        case '.':  return dot;
+        case ':':  return colon;
+        case '/':  return slash;
+        case '?':  return question;
+        case '!':  return exclamation;
+        case '_':  return underscore;
+        case '=':  return equals;
+        case '+':  return plus;
+        case '*':  return asterisk;
+        case ',':  return comma;
+        case ';':  return semicolon;
+        case '(':  return lparen;
+        case ')':  return rparen;
+        case '[':  return lbracket;
+        case ']':  return rbracket;
+        case '<':  return lt;
+        case '>':  return gt;
+        case '%':  return percent;
+        case '#':  return hash;
+        case '\'': return quote;
+        case '"':  return dquote;
+        default:   return question;
     }
 }
 
