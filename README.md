@@ -1,4 +1,3 @@
-
 <div align="center">
 <table align="center">
 <tr>
@@ -33,8 +32,9 @@ eL-Kernel successfully booting inside Oracle VirtualBox using the Limine bootloa
 - **64-bit kernel:** Built for the x86-64 architecture.
 - **Limine bootloader:** Uses the Limine boot protocol.
 - **Framebuffer support:** Initializes and accesses the framebuffer provided by Limine.
-- **Text terminal:** Custom framebuffer-based text rendering using a 5×7 bitmap font.
+- **Text terminal:** Custom framebuffer-based black-and-white text rendering using a 5×7 bitmap font with full-cell overwriting, backspace (`\b`), and punctuation symbols.
 - **Terminal scrolling:** Basic line wrapping and scrolling.
+- **PS/2 keyboard input:** Polling PS/2 keyboard driver (`inb`/`outb`) with Set 1 scancode translation and Shift support.
 - **`kprintf`:** A custom formatted output function.
 
 ### Supported `kprintf` format specifiers
@@ -53,19 +53,25 @@ eL-Kernel successfully booting inside Oracle VirtualBox using the Limine bootloa
 ```text
 eL-Kernel/
 ├── images/
+│   ├── eL-KernelLogo.png
+│   ├── Screenshot 2026-11-15 180027.png
 │   └── vbelkernel.png
 ├── kernel/
 │   ├── src/
+│   │   ├── io.h
+│   │   ├── keyboard.c
+│   │   ├── keyboard.h
+│   │   ├── kprintf.c
+│   │   ├── kprintf.h
 │   │   ├── main.c
 │   │   ├── memory.c
 │   │   ├── memory.h
 │   │   ├── terminal.c
-│   │   ├── terminal.h
-│   │   ├── kprintf.c
-│   │   └── kprintf.h
+│   │   └── terminal.h
 │   ├── GNUmakefile
 │   └── get-deps
 ├── GNUmakefile
+├── LICENSE
 ├── limine.conf
 └── README.md
 ```
@@ -93,13 +99,13 @@ cd eL-Kernel
 Run the build from an environment with the required cross-compilation toolchain and dependencies installed:
 
 ```bash
-make TOOLCHAIN_PREFIX=x86_64-elf-
+make all TOOLCHAIN_PREFIX=x86_64-elf-
 ```
 
 The build produces:
 
 ```text
-template.iso
+eL-Kernel.iso
 ```
 
 The ISO can be attached to a virtual machine in Oracle VirtualBox for testing.
@@ -112,6 +118,7 @@ The kernel has successfully booted in Oracle VirtualBox with:
 - 64-bit execution
 - 1024 × 768 framebuffer
 - Custom text terminal output
+- PS/2 keyboard input
 
 ## Roadmap
 
@@ -120,11 +127,12 @@ The kernel has successfully booted in Oracle VirtualBox with:
 - [x] Framebuffer initialization
 - [x] Basic framebuffer terminal
 - [x] Custom `kprintf` implementation
-- [ ] Improve bitmap font and character support
-- [ ] Add keyboard input
-- [ ] Improve terminal functionality
+- [x] Improve bitmap font, overwrite rendering, and backspace support
+- [x] Add PS/2 keyboard input
+- [ ] Add `kscanf` / line input
+- [ ] Build a basic kernel shell (`help`, `clear`, `about`)
+- [ ] Explore interrupt and CPU exception handling
 - [ ] Develop memory management
-- [ ] Explore interrupt handling
 - [ ] Expand kernel functionality
 
 ## Project Goals
