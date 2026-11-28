@@ -170,25 +170,49 @@ static const uint8_t *get_glyph(char c)
     }
 }
 
-static void draw_char(char c)
+static void draw_cell(size_t x, size_t y, char c)
 {
     const uint8_t *glyph = get_glyph(c);
 
-    for (size_t row = 0; row < FONT_HEIGHT; row++) {
-        for (size_t col = 0; col < FONT_WIDTH; col++) {
-            if (glyph[row] & (1U << (FONT_WIDTH - 1 - col))) {
-                draw_pixel(cursor_x + col,
-                           cursor_y + row,
-                           color_white);
+    for (size_t row = 0; row < CHAR_HEIGHT; row++) {
+        for (size_t col = 0; col < CHAR_WIDTH; col++) {
+            uint32_t color = COLOR_BLACK;
+
+            if (row < FONT_HEIGHT && col < FONT_WIDTH) {
+                if (glyph[row] & (1U << (FONT_WIDTH - 1 - col))) {
+                    color = color_white;
+                }
             }
+
+            draw_pixel(x + col, y + row, color);
         }
     }
+}
+
+static void draw_char(char c)
+{
+    draw_cell(cursor_x, cursor_y, c);
 
     cursor_x += CHAR_WIDTH;
 
     if (cursor_x + CHAR_WIDTH > framebuffer->width) {
         newline();
     }
+}
+
+static void backspace(void)
+{
+    if (cursor_x >= CHAR_WIDTH) {
+        cursor_x -= CHAR_WIDTH;
+    } else if (cursor_y >= CHAR_HEIGHT) {
+        size_t cols = framebuffer->width / CHAR_WIDTH;
+        cursor_y -= CHAR_HEIGHT;
+        cursor_x = (cols > 0) ? (cols - 1) * CHAR_WIDTH : 0;
+    } else {
+        return;
+    }
+
+    draw_cell(cursor_x, cursor_y, ' ');
 }
 
 void terminal_init(struct limine_framebuffer *fb)
@@ -243,6 +267,10 @@ void terminal_putchar(char c)
         for (int i = 0; i < 4; i++) {
             draw_char(' ');
         }
+        return;
+    }
+    if (c == '\b') {
+        backspace();
         return;
     }
 
