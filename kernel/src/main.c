@@ -61,6 +61,8 @@ void kmain(void)
     kprintf("Width: %u\n", (unsigned int)framebuffer->width);
     kprintf("Height: %u\n", (unsigned int)framebuffer->height);
     kprintf("Terminal ready!\n");
-
+    kprintf("Testing\rDone!  \n");
+    kprintf("ABCDE\b\bXY\n");
+    kprintf("Hello eL");
     hcf();
 }
