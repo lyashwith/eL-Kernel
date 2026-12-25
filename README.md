@@ -16,13 +16,22 @@ eL-Kernel is a learning-oriented kernel development project built using C and th
 
 ## Current Progress
 
-### First successful boot
+### Latest Boot (QEMU · Flanterm + PS/2 Keyboard + Boot Art)
 
-successfully booting inside Oracle VirtualBox using the Limine bootloader.
+Limine boot menu (`eL Kernel`) and kernel running inside QEMU:
+
+![Limine Boot Menu showing eL Kernel](images/Screenshot%202026-12-25%20184927.png)
+
+![eL-Kernel running in QEMU with Flanterm and boot art](images/Screenshot%202026-12-25%20185020.png)
+
+**Boot configuration:** x86-64 · Limine 12.10.0 · 1280 × 800 framebuffer (QEMU)
+
+### First successful boot (v0.1.0)
+
+Successfully booting inside Oracle VirtualBox using the Limine bootloader.
 
 ![eL-Kernel running in Oracle VirtualBox](/images/Screenshot%202026-11-15%20180027.png)
 
-eL-Kernel successfully booting inside Oracle VirtualBox using the Limine bootloader.
 ![eL-Kernel running in Oracle VirtualBox](images/vbelkernel.png)
 
 **Boot configuration:** x86-64 · UEFI · 1024 × 768 framebuffer
@@ -32,17 +41,17 @@ eL-Kernel successfully booting inside Oracle VirtualBox using the Limine bootloa
 - **64-bit kernel:** Built for the x86-64 architecture.
 - **Limine bootloader:** Uses the Limine boot protocol.
 - **Framebuffer support:** Initializes and accesses the framebuffer provided by Limine.
-- **Text terminal:** Custom framebuffer-based black-and-white text rendering using a 5×7 bitmap font with full-cell overwriting, backspace (`\b`), and punctuation symbols.
-- **Terminal scrolling:** Basic line wrapping and scrolling.
+- **Flanterm terminal:** Uses [mintsuki/flanterm](https://github.com/mintsuki/flanterm) via `terminal.c` for ANSI/VT100 framebuffer text rendering, scrolling, and backspace (`\b`).
 - **PS/2 keyboard input:** Polling PS/2 keyboard driver (`inb`/`outb`) with Set 1 scancode translation and Shift support.
-- **`kprintf`:** A custom formatted output function.
+- **`kprintf`:** A custom formatted output function with `%*s` width padding support.
+- **Boot art:** Custom ASCII boot banner (`boot_art.c`).
 
 ### Supported `kprintf` format specifiers
 
 | Specifier | Description |
 |---|---|
 | `%c` | Character |
-| `%s` | String |
+| `%s` | String (supports `%*s` width padding) |
 | `%d` | Signed integer |
 | `%u` | Unsigned integer |
 | `%x` | Hexadecimal |
@@ -55,9 +64,14 @@ eL-Kernel/
 ├── images/
 │   ├── eL-KernelLogo.png
 │   ├── Screenshot 2026-11-15 180027.png
+│   ├── Screenshot 2026-12-25 184927.png
+│   ├── Screenshot 2026-12-25 185020.png
 │   └── vbelkernel.png
 ├── kernel/
 │   ├── src/
+│   │   ├── flanterm/
+│   │   ├── boot_art.c
+│   │   ├── boot_art.h
 │   │   ├── io.h
 │   │   ├── keyboard.c
 │   │   ├── keyboard.h
@@ -84,7 +98,7 @@ The project is currently developed and tested using:
 - MSYS2 UCRT64
 - GCC x86_64-elf cross-compiler
 - GNU Make
-- Oracle VirtualBox
+- QEMU & Oracle VirtualBox
 - Limine bootloader
 
 ## Building
@@ -108,16 +122,22 @@ The build produces:
 eL-Kernel.iso
 ```
 
-The ISO can be attached to a virtual machine in Oracle VirtualBox for testing.
+You can test it directly in QEMU:
+
+```bash
+make run TOOLCHAIN_PREFIX=x86_64-elf- QEMU_DEVICES=
+```
+
+Or attach `eL-Kernel.iso` to a virtual machine in Oracle VirtualBox.
 
 ## Testing
 
-The kernel has successfully booted in Oracle VirtualBox with:
+The kernel has successfully booted in QEMU and Oracle VirtualBox with:
 
-- UEFI boot enabled
+- BIOS & UEFI boot tested
 - 64-bit execution
-- 1024 × 768 framebuffer
-- Custom text terminal output
+- 1280 × 800 (QEMU) and 1024 × 768 (VirtualBox) framebuffers
+- Flanterm terminal output
 - PS/2 keyboard input
 
 ## Roadmap
@@ -127,8 +147,8 @@ The kernel has successfully booted in Oracle VirtualBox with:
 - [x] Framebuffer initialization
 - [x] Basic framebuffer terminal
 - [x] Custom `kprintf` implementation
-- [x] Improve bitmap font, overwrite rendering, and backspace support
 - [x] Add PS/2 keyboard input
+- [x] Upgrade terminal to Flanterm
 - [ ] Add `kscanf` / line input
 - [ ] Build a basic kernel shell (`help`, `clear`, `about`)
 - [ ] Explore interrupt and CPU exception handling
