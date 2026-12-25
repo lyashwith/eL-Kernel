@@ -10,6 +10,7 @@
 </tr>
 </table>
 </div>
+
 **A hobby operating system kernel written in C for x86-64 architecture.**
 
 eL-Kernel is a learning-oriented kernel development project built using C and the [Limine](https://github.com/limine-bootloader/limine) bootloader. The project focuses on understanding low-level system programming, kernel development, framebuffer graphics and operating system fundamentals.
