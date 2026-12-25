@@ -75,9 +75,17 @@ void kprintf(const char *format, ...)
         }
 
         format++;
-
         if (*format == '\0') {
             break;
+        }
+
+        int width = 0;
+        if (*format == '*') {
+            width = va_arg(args, int);
+            format++;
+            if (*format == '\0') {
+                break;
+            }
         }
 
         switch (*format) {
@@ -86,10 +94,22 @@ void kprintf(const char *format, ...)
                 terminal_putchar((char)va_arg(args, int));
                 break;
 
-            case 's':
-                print_string(va_arg(args, const char *));
+            case 's': {
+                const char *s = va_arg(args, const char *);
+                int len = 0;
+                if (s != NULL) {
+                    while (s[len] != '\0') {
+                        len++;
+                    }
+                } else {
+                    len = 6; /* "(null)" */
+                }
+                for (int i = len; i < width; i++) {
+                    terminal_putchar(' ');
+                }
+                print_string(s);
                 break;
-
+            }
             case 'd':
                 print_integer(va_arg(args, int));
                 break;

@@ -8,6 +8,7 @@
 #include "terminal.h"
 #include "kprintf.h"
 #include "keyboard.h"
+#include "boot_art.h"
 
 __attribute__((used, section(".limine_requests")))
 static volatile uint64_t limine_base_revision[] =
@@ -33,7 +34,7 @@ static noreturn void hcf(void)
         asm ("hlt");
     }
 }
-
+void print_boot_art(void);
 void kmain(void)
 {
     if (LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision) == false) {
@@ -66,6 +67,7 @@ void kmain(void)
     kprintf("ABCDE\b\bXY\n");
     kprintf("Hello eL");
     kprintf("\nSymbols: _ = + * , ; ( ) [ ] < > %% # ' \"\n");
+    print_boot_art();
     kprintf("\nType something:\n");
     for (;;) {
         char c = keyboard_getchar();
