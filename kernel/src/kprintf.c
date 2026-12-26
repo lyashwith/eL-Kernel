@@ -1,6 +1,7 @@
 
 #include "kprintf.h"
 #include "terminal.h"
+#include "keyboard.h"
 
 #include <stdarg.h>
 #include <stdbool.h>
