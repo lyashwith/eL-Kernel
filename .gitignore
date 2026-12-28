@@ -5,3 +5,6 @@
 /iso_root
 *.iso
 *.hdd
+/bin-*/
+/obj-*/
+/gmake-toolchain-helper/
