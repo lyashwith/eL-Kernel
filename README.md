@@ -23,7 +23,7 @@ Limine boot menu (`eL Kernel`) and kernel running inside QEMU:
 
 ![Limine Boot Menu showing eL Kernel](images/Screenshot%202026-12-25%20184927.png)
 
-![eL-Kernel running in QEMU with Flanterm and boot art](images/Screenshot%202026-12-25%20185020.png)
+![eL-Kernel running in QEMU with Flanterm and boot art](images/Screenshot%202026-12-28%20210240.png)
 
 **Boot configuration:** x86-64 · Limine 12.10.0 · 1280 × 800 framebuffer (QEMU)
 
