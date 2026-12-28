@@ -194,6 +194,7 @@ $(IMAGE_NAME).iso: limine-binary/limine kernel
 	rm -rf iso_root
 	mkdir -p iso_root/boot
 	cp kernel/bin-$(ARCH)/kernel iso_root/boot/
+	cp images/eL-KernelLogo.png iso_root/boot/
 	mkdir -p iso_root/boot/limine
 	cp limine.conf limine-binary/limine-uefi-cd.bin iso_root/boot/limine/
 ifeq ($(ARCH),x86_64)
