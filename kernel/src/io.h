@@ -14,5 +14,7 @@ static inline uint8_t inb(uint16_t port)
     __asm__ volatile ("inb %1, %0" : "=a"(value) : "Nd"(port));
     return value;
 }
-
+uint8_t has_key_pressed(void) {
+    return (inb(0x64) & 1) != 0;
+}
 #endif
