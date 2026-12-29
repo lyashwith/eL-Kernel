@@ -75,11 +75,9 @@ SECTIONS
         *(COMMON)
     } :data
 
-    /* Discard .note.* and .eh_frame* since they may cause issues on some hosts, */
-    /* and the GOT, which nothing in the kernel needs but some linkers create. */
+    /* Discard .note.* and .eh_frame* since they may cause issues on some hosts. */
     /DISCARD/ : {
         *(.eh_frame*)
         *(.note .note.*)
-        *(.got .got.*)
     }
 }
