@@ -45,7 +45,9 @@ Successfully booting inside Oracle VirtualBox using the Limine bootloader.
 - **Flanterm terminal:** Uses [mintsuki/flanterm](https://github.com/mintsuki/flanterm) via `terminal.c` for ANSI/VT100 framebuffer text rendering, scrolling, and backspace (`\b`).
 - **PS/2 keyboard input:** Polling PS/2 keyboard driver (`inb`/`outb`) with Set 1 scancode translation and Shift support.
 - **`kprintf`:** A custom formatted output function with `%*s` width padding support.
-- **`kscanf`:** Line input reading into a buffer (`size_t kscanf(char *buffer, size_t size)`) via `kprintf.h`.
+- **`kscanf`:** Line input reading into a buffer (`size_t kscanf(char *buffer, size_t size)`) with echo, backspace (`\b`), and length bounds, plus `lstrcomp` string comparison in `kprintf.c`.
+- **Buffers:** Static character buffer (`small_char_buffer`, 128 bytes) and heap array (`heap`, 4096 bytes) in `buffer.c`/`buffer.h`.
+- **Basic input loop:** Interactive command loop in `main.c` supporting `clear` (calls `clear_screen()`) and `break` (halts), echoing other input.
 - **Boot art:** Custom ASCII boot banner (`boot_art.c`).
 
 ### Supported `kprintf` format specifiers
@@ -85,6 +87,7 @@ eL-Kernel/
 │   │   ├── main.c
 │   │   ├── memory.c
 │   │   ├── memory.h
+│   │   ├── shell.c
 │   │   ├── terminal.c
 │   │   └── terminal.h
 │   ├── GNUmakefile
