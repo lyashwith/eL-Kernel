@@ -45,6 +45,7 @@ Successfully booting inside Oracle VirtualBox using the Limine bootloader.
 - **Flanterm terminal:** Uses [mintsuki/flanterm](https://github.com/mintsuki/flanterm) via `terminal.c` for ANSI/VT100 framebuffer text rendering, scrolling, and backspace (`\b`).
 - **PS/2 keyboard input:** Polling PS/2 keyboard driver (`inb`/`outb`) with Set 1 scancode translation and Shift support.
 - **`kprintf`:** A custom formatted output function with `%*s` width padding support.
+- **`kscanf`:** Line input reading into a buffer (`size_t kscanf(char *buffer, size_t size)`) via `kprintf.h`.
 - **Boot art:** Custom ASCII boot banner (`boot_art.c`).
 
 ### Supported `kprintf` format specifiers
@@ -65,14 +66,17 @@ eL-Kernel/
 ├── images/
 │   ├── eL-KernelLogo.png
 │   ├── Screenshot 2026-11-15 180027.png
-│   ├── Screenshot 2026-12-25 184927.png
-│   ├── Screenshot 2026-12-25 185020.png
+│   ├── Screenshot 2026-12-28 210240.png
+│   ├── Screenshot 2026-12-28 211230.png
 │   └── vbelkernel.png
 ├── kernel/
+│   ├── linker-scripts/
 │   ├── src/
 │   │   ├── flanterm/
 │   │   ├── boot_art.c
 │   │   ├── boot_art.h
+│   │   ├── buffer.c
+│   │   ├── buffer.h
 │   │   ├── io.h
 │   │   ├── keyboard.c
 │   │   ├── keyboard.h
@@ -120,16 +124,17 @@ make all TOOLCHAIN_PREFIX=x86_64-elf-
 The build produces:
 
 ```text
-eL-Kernel.iso
+eL-Kernel-x86_64.iso
 ```
 
 You can test it directly in QEMU:
 
 ```bash
-make run TOOLCHAIN_PREFIX=x86_64-elf- QEMU_DEVICES=
+make run-bios TOOLCHAIN_PREFIX=x86_64-elf- QEMU_DEVICES=   # BIOS
+make run TOOLCHAIN_PREFIX=x86_64-elf- QEMU_DEVICES=        # UEFI
 ```
 
-Or attach `eL-Kernel.iso` to a virtual machine in Oracle VirtualBox.
+Or attach `eL-Kernel-x86_64.iso` to a virtual machine in Oracle VirtualBox.
 
 ## Testing
 
@@ -150,7 +155,7 @@ The kernel has successfully booted in QEMU and Oracle VirtualBox with:
 - [x] Custom `kprintf` implementation
 - [x] Add PS/2 keyboard input
 - [x] Upgrade terminal to Flanterm
-- [ ] Add `kscanf` / line input
+- [x] Add `kscanf` / line input
 - [ ] Build a basic kernel shell (`help`, `clear`, `about`)
 - [ ] Explore interrupt and CPU exception handling
 - [ ] Develop memory management
