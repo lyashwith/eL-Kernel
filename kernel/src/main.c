@@ -9,6 +9,7 @@
 #include "kprintf.h"
 #include "keyboard.h"
 #include "boot_art.h"
+#include "buffer.h"
 
 __attribute__((used, section(".limine_requests")))
 static volatile uint64_t limine_base_revision[] =
@@ -69,9 +70,7 @@ void kmain(void)
     kprintf("\nSymbols: _ = + * , ; ( ) [ ] < > %% # ' \"\n");
     print_boot_art();
     kprintf("\nType something:\n");
-    for (;;) {
-        char c = keyboard_getchar();
-        terminal_putchar(c);
-    }
+    kscanf(small_char_buffer,small_buffer_size);
+    kprintf("%s\n",small_char_buffer);
     hcf();
 }

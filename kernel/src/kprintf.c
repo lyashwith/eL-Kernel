@@ -2,6 +2,7 @@
 #include "kprintf.h"
 #include "terminal.h"
 #include "keyboard.h"
+#include "buffer.h"
 
 #include <stdarg.h>
 #include <stdbool.h>
@@ -137,4 +138,38 @@ void kprintf(const char *format, ...)
     }
 
     va_end(args);
+}
+
+size_t kscanf(char *buffer, size_t size)
+{
+    char c;
+    size_t i;
+
+    for (i = 0; ; i++) {
+        c = keyboard_getchar();
+
+        if (c == '\n')
+            break;
+
+        if (c == '\b') {
+            if (i > 0) {
+                i--;
+                terminal_putchar('\b');
+            }
+
+            i--;
+            continue;
+        }
+
+        if (i < size - 1) {
+            buffer[i] = c;
+            terminal_putchar(c);
+        } else {
+            i--;
+        }
+    }
+
+    buffer[i] = '\0';
+
+    return i;
 }
