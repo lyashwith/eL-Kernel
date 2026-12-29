@@ -120,6 +120,14 @@ Run the build from an environment with the required cross-compilation toolchain 
 ```bash
 make all TOOLCHAIN_PREFIX=x86_64-elf-
 ```
+notes to see(its for me to remember)
+```bash
+cd /c/OSDev/eL-Kernel
+make all TOOLCHAIN_PREFIX=x86_64-elf-
+```
+```bash
+qemu-system-x86_64 -cdrom eL-Kernel-x86_64.iso -boot d -M q35 -m 2G
+```
 
 The build produces:
 

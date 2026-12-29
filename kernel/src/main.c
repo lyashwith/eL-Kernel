@@ -56,7 +56,7 @@ void kmain(void)
     }
 
     terminal_init(framebuffer);
-    terminal_clear();
+    clear_screen();
 
     kprintf("eL-Kernel booted!\n");
     kprintf("------------------\n");
@@ -70,7 +70,16 @@ void kmain(void)
     kprintf("\nSymbols: _ = + * , ; ( ) [ ] < > %% # ' \"\n");
     print_boot_art();
     kprintf("\nType something:\n");
-    kscanf(small_char_buffer,small_buffer_size);
-    kprintf("%s\n",small_char_buffer);
+    for(;;){
+        kscanf(small_char_buffer,small_buffer_size);
+        if (!lstrcomp(small_char_buffer,"clear")){
+            clear_screen();
+        }
+        if (!lstrcomp(small_char_buffer,"break")){
+            break;
+        }
+        kprintf("\n%s\n",small_char_buffer);
+
+    }
     hcf();
 }

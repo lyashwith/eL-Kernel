@@ -173,3 +173,13 @@ size_t kscanf(char *buffer, size_t size)
 
     return i;
 }
+
+int lstrcomp(const char *str1, const char *str2){
+    
+    while (*str1 != '\0' && *str1 == *str2) {
+        str1++;
+        str2++;
+    }
+
+    return (unsigned char)*str1 - (unsigned char)*str2;
+}

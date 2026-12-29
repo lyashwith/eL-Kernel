@@ -39,7 +39,7 @@ void terminal_init(struct limine_framebuffer *fb)
     );
 }
 
-void terminal_clear(void)
+void clear_screen(void)
 {
     if (ft_ctx == NULL) {
         return;
