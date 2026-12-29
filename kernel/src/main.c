@@ -31,7 +31,7 @@ static volatile uint64_t limine_requests_end_marker[] =
 static noreturn void hcf(void)
 {
     for (;;) {
-        asm ("hlt");
+        asm volatile ("hlt" ::: "memory");
     }
 }
 void print_boot_art(void);

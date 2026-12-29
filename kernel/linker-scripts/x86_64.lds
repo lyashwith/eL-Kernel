@@ -53,6 +53,15 @@ SECTIONS
     /* Move to the next memory page for .data */
     . = ALIGN(CONSTANT(MAXPAGESIZE));
 
+    /* The GOT, which some code loads addresses from, and some linkers always create. */
+    .got : {
+        *(.got)
+    } :data
+
+    .got.plt : {
+        *(.got.plt)
+    } :data
+
     .data : {
         *(.data .data.*)
     } :data

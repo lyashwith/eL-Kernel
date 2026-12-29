@@ -4,12 +4,32 @@
 # Delete the target of a failed recipe.
 .DELETE_ON_ERROR:
 
+# GNU make before 3.81 takes this for an undefined variable.
+ifeq ($(or yes),)
+    $(error GNU make 3.81 or later is required)
+endif
+
 # This is the name that our final executable will have.
 # Change as needed.
 override OUTPUT := kernel
 
+# Target architecture to build for. Default to x86_64.
+ARCH := x86_64
+
 # Install prefix; /usr/local is a good, standard default pick.
 PREFIX := /usr/local
+
+# The goals to make: those given, as make itself records them, or else the
+# default one.
+override GOALS := $(if $(filter default,$(origin MAKECMDGOALS)),$(MAKECMDGOALS),all)
+
+# Check if the architecture is supported, unless only running distclean,
+# which does not use it.
+ifneq ($(filter-out distclean,$(GOALS)),)
+    ifeq ($(filter $(ARCH),aarch64 loongarch64 riscv64 x86_64),)
+        $(error Architecture $(ARCH) not supported)
+    endif
+endif
 
 # User controllable toolchain and toolchain prefix.
 TOOLCHAIN :=
@@ -38,51 +58,28 @@ CFLAGS := -g -O2 -pipe
 # User controllable C preprocessor flags. We set none by default.
 CPPFLAGS :=
 
-# User controllable nasm flags.
-NASMFLAGS := -g
+ifeq ($(ARCH),x86_64)
+    # User controllable nasm command and flags.
+    NASM := nasm
+    NASMFLAGS := -g
+endif
 
 # User controllable linker flags. We set none by default.
 LDFLAGS :=
 
-# Ensure the dependencies have been obtained.
-ifneq ($(filter-out clean distclean,$(or $(MAKECMDGOALS),default)),)
+# The goals other than cleaning and uninstalling, which need neither the
+# dependencies nor a toolchain.
+override BUILD_GOALS := $(filter-out clean distclean uninstall,$(GOALS))
+
+# Ensure the dependencies have been obtained, and set up the toolchain
+# helper, naming the toolchain that it checks, and LLD for Clang to link with.
+ifneq ($(BUILD_GOALS),)
     ifeq ($(wildcard .deps-obtained),)
         $(error Please run the ./get-deps script first)
     endif
+    include gmake-toolchain-helper/init.mk
+    $(call TCH_TOOLCHAIN,CC,CFLAGS,,LDFLAGS,use TOOLCHAIN=llvm or a cross compiler for $(ARCH) with TOOLCHAIN_PREFIX,,ELF,lld)
 endif
-
-# Stop on a problem the checks below find, unless only cleaning, which needs
-# no toolchain.
-ifneq ($(filter-out clean distclean,$(or $(MAKECMDGOALS),default)),)
-    override TOOLCHAIN_ERROR = $(error $(1))
-else
-    override TOOLCHAIN_ERROR =
-endif
-
-# Check if CC is Clang.
-override CC_IS_CLANG := $(shell ! $(CC) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
-
-# Macros to check if a flag is supported, used as $(call MACRO,flag), and
-# expanding to 1 or 0. A second argument names another spelling.
-
-# The name of a flag, up to any "=", with the dashes after the first made
-# optional, as compilers leave the value out or spell the flag differently.
-override FLAG_NAME = -$(subst -,-?,$(patsubst -%,%,$(firstword $(subst =, ,$(1)))))
-
-# Look for a diagnostic naming the flag, in the untranslated C locale. The
-# name has to stand on its own, as "-pie" would otherwise be found inside
-# a complaint about "-no-pie".
-override FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]($(call FLAG_NAME,$(1))$(if $(2),|$(call FLAG_NAME,$(2))))([^-[:alnum:]]|$$)'
-
-# Check if the compiler supports a flag when compiling.
-override CC_HAS_COMPILE_FLAG = $(shell LC_ALL=C $(CC) $(CFLAGS) $(1) -c -x c /dev/null -o /dev/null 2>&1 >/dev/null | $(call FLAG_IS_NAMED,$(1),$(2)); echo $$?)
-
-# Check if the compiler supports a flag when linking, linking nothing.
-override CC_HAS_LINK_FLAG = $(shell LC_ALL=C $(CC) $(CFLAGS) $(LDFLAGS) $(1) -Wl,--version 2>&1 >/dev/null | $(call FLAG_IS_NAMED,$(1),$(2)); echo $$?)
-
-# Check if the linker supports a flag by searching its help, as older GNU
-# ld take unknown flags for different ones (-no-pie for -n -o -pie).
-override LD_HAS_FLAG = $(shell ! LC_ALL=C $(CC) $(CFLAGS) $(LDFLAGS) -Wl,--help 2>/dev/null | grep -qE '(^|[[:space:]])-?$(1)([[:space:],=[]|$$)'; echo $$?)
 
 # Internal C flags that should not be changed by the user.
 override CFLAGS += \
@@ -90,19 +87,17 @@ override CFLAGS += \
     -Wextra \
     -std=gnu11 \
     -ffreestanding \
+    -fno-builtin \
     -fno-exceptions \
+    -fno-asynchronous-unwind-tables \
+    -fno-unwind-tables \
     -fno-common \
+    -fno-strict-aliasing \
     -fno-stack-protector \
     -fno-stack-check \
     -fno-PIC \
     -ffunction-sections \
-    -fdata-sections \
-    -m64 \
-    -march=x86-64 \
-    -mno-mmx \
-    -mno-sse \
-    -mno-red-zone \
-    -mcmodel=kernel
+    -fdata-sections
 
 # Internal C preprocessor flags that should not be changed by the user.
 override CPPFLAGS := \
@@ -114,28 +109,19 @@ override CPPFLAGS := \
     -MD \
     -MP
 
-# Internal nasm flags that should not be changed by the user.
-override NASMFLAGS := \
-    -f elf64 \
-    $(patsubst -g,-g -F dwarf,$(NASMFLAGS)) \
-    -i src/ \
-    -Wall
+ifeq ($(ARCH),x86_64)
+    # Internal nasm flags that should not be changed by the user.
+    override NASMFLAGS := \
+        $(patsubst -g,-g -F dwarf,$(NASMFLAGS)) \
+        -i src/ \
+        -Wall
+endif
 
 # Always ask for a build ID, naming its style, as compilers and linkers
 # differ on both. Comes before LDFLAGS, which can override it.
 override LDFLAGS := \
     -Wl,--build-id=sha1 \
     $(LDFLAGS)
-
-# If the C compiler is Clang, set the target as needed.
-ifeq ($(CC_IS_CLANG),1)
-    override CC += \
-        -target x86_64-unknown-none-elf
-    # Use LLD unless LDFLAGS picks another linker.
-    override LDFLAGS := \
-        -fuse-ld=lld \
-        $(LDFLAGS)
-endif
 
 # Internal linker flags that should not be changed by the user.
 override LDFLAGS += \
@@ -144,192 +130,239 @@ override LDFLAGS += \
     -Wl,-z,max-page-size=0x1000 \
     -Wl,-z,noexecstack \
     -Wl,--gc-sections \
-    -Wl,-T,linker-scripts/x86_64.lds \
-    -Wl,-m,elf_x86_64
+    -Wl,-T,linker-scripts/$(ARCH).lds
 
-# Check that the compiler works with the given flags, as the checks below
-# would otherwise blame a missing feature.
-override CC_COMPILE_ERROR := $(shell LC_ALL=C $(CC) $(CFLAGS) -c -x c /dev/null -o /dev/null 2>&1 >/dev/null | grep -i 'error:' | head -n 1)
-ifneq ($(CC_COMPILE_ERROR),)
-    $(call TOOLCHAIN_ERROR,The compiler does not work with the given CFLAGS: $(CC_COMPILE_ERROR))
+# Architecture specific internal flags, and the macro that compilers define
+# for the architecture, which the toolchain helper checks for, with those of
+# the flags that pick it, the oldest LLD that links correctly, and the flags
+# that the toolchain helper is to build with where the linker otherwise links
+# wrongly or not at all.
+override ARCH_MACRO :=
+override ARCH_FLAGS :=
+override MIN_LLD :=
+override FAILED_LINK_RETRY_FLAGS :=
+ifeq ($(ARCH),x86_64)
+    override CFLAGS += \
+        -m64 \
+        -march=x86-64 \
+        -mno-80387 \
+        -mno-mmx \
+        -mno-sse \
+        -mno-red-zone \
+        -mcmodel=kernel
+    override LDFLAGS += \
+        -Wl,-m,elf_x86_64
+    override NASMFLAGS := \
+        -f elf64 \
+        $(NASMFLAGS)
+    override ARCH_MACRO := __x86_64__
+    override ARCH_FLAGS := -m64
+endif
+ifeq ($(ARCH),aarch64)
+    override CFLAGS += \
+        -mcpu=generic \
+        -march=armv8-a+nofp+nosimd \
+        -mlittle-endian \
+        -mcmodel=small
+    override LDFLAGS += \
+        -Wl,-m,aarch64elf
+    override ARCH_MACRO := __aarch64__
+endif
+ifeq ($(ARCH),riscv64)
+    override LDFLAGS += \
+        -Wl,-m,elf64lriscv
+    override ARCH_MACRO := __riscv_xlen 64
+    override ARCH_FLAGS := -mabi=lp64 -march=rv64imac
+    # LLD 9 misaligns code that is left to linker relaxation to align.
+    override MIN_LLD := 10
+    # Some linkers misalign or do not link code that is left to linker
+    # relaxation to align, so build without relaxation where they do.
+    override FAILED_LINK_RETRY_FLAGS := -Wa,-mno-relax -mno-relax
+endif
+ifeq ($(ARCH),loongarch64)
+    # -msoft-float, unlike -mfpu=none, also overrides a -mdouble-float or
+    # -msingle-float in CFLAGS, which take effect wherever they appear.
+    override CFLAGS += \
+        -mabi=lp64s \
+        -march=loongarch64 \
+        -msoft-float
+    override LDFLAGS += \
+        -Wl,-m,elf64loongarch
+    override ARCH_MACRO := __loongarch_grlen 64
+    # Some linkers misalign or do not link code that is left to linker
+    # relaxation to align, so build without relaxation where they do.
+    override FAILED_LINK_RETRY_FLAGS := -Wa,-mno-relax -mno-relax
 endif
 
-# Check that the compiler emits ELF objects. Go by the macro for ELF targets,
-# as GNU as cannot write an object to standard output. Clang is given an ELF
-# target, and before version 17 did not define the macro for all of them.
-ifneq ($(CC_IS_CLANG),1)
-    override CC_EMITS_ELF := $(shell ! $(CC) $(CFLAGS) -dM -E -x c /dev/null 2>/dev/null | grep -q 'define __ELF__ 1'; echo $$?)
-    ifneq ($(CC_EMITS_ELF),1)
-        $(call TOOLCHAIN_ERROR,The compiler does not emit ELF objects)
+# Check the toolchain, and add the flags that depend on it, for the goals that
+# build something.
+ifneq ($(BUILD_GOALS),)
+    # Check the toolchain with the internal flags, which also makes Clang
+    # target the architecture and link with LLD unless LDFLAGS picks another
+    # linker.
+    $(call TCH_FLAGS,the kernel,$(ARCH),$(ARCH)-unknown-none-elf,$(ARCH_MACRO),$(ARCH_FLAGS))
+    $(call TCH_LINKER,$(MIN_LLD))
+    ifeq ($(ARCH),x86_64)
+        # Have the toolchain helper check nasm too.
+        $(call TCH_TOOL,NASM,the kernel,)
     endif
-endif
 
-# Some drivers ignore -fuse-ld on some targets, so look for the name of the
-# linker asked for in the banner of the one that runs, on each use.
-override CC_FUSE_LD := $(lastword $(filter -fuse-ld=%,$(CFLAGS) $(LDFLAGS)))
-override CC_FUSE_LD_NAME := $(firstword $(subst -, ,$(patsubst ld.%,%,$(notdir $(patsubst -fuse-ld=%,%,$(CC_FUSE_LD))))))
-# GNU ld calls itself ld, not bfd.
-override CC_LD_BANNER_NAME := $(patsubst bfd,ld,$(CC_FUSE_LD_NAME))
-override CC_LD_VERSION = $(shell LC_ALL=C $(CC) $(CFLAGS) $(LDFLAGS) -Wl,--version 2>/dev/null | head -n 1)
-override CC_RUNS_FUSE_LD = $(shell ! printf '%s\n' '$(subst ',,$(CC_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(CC_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?)
+    # Flags that depend on the toolchain.
+    override CFLAGS += \
+        $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-fno-stack-clash-protection)
 
-ifeq ($(CC_IS_CLANG),1)
-    # Clang hands freestanding links over to another compiler driver on
-    # some targets. Look for the linker flags being passed on as they
-    # are, which a linker Clang runs itself would be given translated,
-    # as the driver it picks need not be named "gcc" at all. The check
-    # is made again below, so it runs on each use. The print flag is
-    # kept in a variable, as older makes take a "#" in a call for a
-    # comment.
-    override CLANG_PRINT_COMMANDS := -\#\#\#
-    override CC_LINKS_VIA_DRIVER = $(shell ! $(CC) $(CFLAGS) $(LDFLAGS) -Wl,--version $(CLANG_PRINT_COMMANDS) 2>&1 | grep '^ "' | tail -n 1 | grep -q -- '-Wl,'; echo $$?)
-
-    # If it does, or runs another linker, link as for the Linux target,
-    # where Clang itself runs the linker asked for, and keep that target's
-    # configuration files out. The flag is looked for by compiling, as
-    # linking is not checked yet.
-    ifneq ($(CC_LINKS_VIA_DRIVER)$(CC_RUNS_FUSE_LD),01)
+    # Architecture specific flags that depend on the toolchain.
+    ifeq ($(ARCH),x86_64)
+        override CFLAGS += \
+            $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-fcf-protection=none)
+    endif
+    ifeq ($(ARCH),aarch64)
+        override CFLAGS += \
+            $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-mbranch-protection=none)
+        # Clang does not take this ABI name.
+        ifneq ($(TCH_CC_IS_CLANG),yes)
+            override CFLAGS += \
+                $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-mabi=lp64)
+        endif
+        # Only the linker can work around Cortex-A53 erratum 843419.
         override LDFLAGS += \
-            -target x86_64-linux-gnu
-        ifeq ($(call CC_HAS_COMPILE_FLAG,--no-default-config),1)
-            override LDFLAGS += \
-                --no-default-config
-        endif
-
-        # Check that this worked, as the linker flags would otherwise
-        # reach a compiler driver that knows nothing of them, or another
-        # linker. If no linker runs at all, the check below says why.
-        ifeq ($(CC_LINKS_VIA_DRIVER),1)
-            $(call TOOLCHAIN_ERROR,The compiler still hands the link over to another compiler driver)
-        endif
-        ifneq ($(CC_LD_VERSION),)
-            ifneq ($(CC_RUNS_FUSE_LD),1)
-                $(call TOOLCHAIN_ERROR,The compiler still ignores $(CC_FUSE_LD) and runs another linker: $(CC_LD_VERSION))
-            endif
-        endif
+            -Wl,--fix-cortex-a53-843419
     endif
-endif
-
-# The same for linking, once Clang has a linker it can run.
-override CC_LINK_ERROR := $(shell LC_ALL=C $(CC) $(CFLAGS) $(LDFLAGS) -Wl,--version 2>&1 >/dev/null | grep -i 'error:' | head -n 1)
-ifneq ($(CC_LINK_ERROR),)
-    $(call TOOLCHAIN_ERROR,The linker does not work with the given LDFLAGS: $(CC_LINK_ERROR))
-endif
-
-# Check that the linker asked for is the one that runs, in any case.
-ifneq ($(CC_FUSE_LD),)
-    ifneq ($(CC_RUNS_FUSE_LD),1)
-        $(call TOOLCHAIN_ERROR,The compiler ignores $(CC_FUSE_LD) and runs another linker: $(CC_LD_VERSION))
+    ifeq ($(ARCH),riscv64)
+        # Compilers reject this ISA with control flow protection on.
+        override CFLAGS += \
+            $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-fcf-protection=none)
+        # Name Zicsr and Zifencei only if the compiler knows them, as older
+        # ones have them in the base ISA. The whole compile is checked, as the
+        # flag is not always named when an instruction set is rejected. GNU as
+        # 2.38 and later do not have them there, unless told to follow the ISA
+        # spec that did, which older ones do not know of.
+        override CFLAGS += \
+            $(or $(call TCH_DRIVER_COMPILES_WITH,CC,-mabi=lp64 -march=rv64imac_zicsr_zifencei),$(ARCH_FLAGS) $(call TCH_DRIVER_COMPILES_WITH,CC,-Wa$(TCH_COMMA)-misa-spec=2.2))
+        # Clang called this code model "small" before the ISA's own name.
+        override CFLAGS += \
+            $(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,CC,-mcmodel=medlow -mcmodel=small)
+        # Many cores trap unaligned accesses for the firmware to emulate.
+        # Compilers without the flag never make them.
+        override CFLAGS += \
+            $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-mstrict-align)
+        # Keep linker relaxation away from gp, which nothing sets up. Linkers
+        # without the flag only use gp if the script defines __global_pointer$.
+        override LDFLAGS += \
+            $(call TCH_LINKER_HAS_FLAG,--no-relax-gp)
     endif
-endif
+    ifeq ($(ARCH),loongarch64)
+        # Clang 16 takes the soft float flags but still records the double
+        # float ABI, which no linker mixes with soft float objects, so read
+        # the ABI out of the ELF header it writes.
+        $(call TCH_DRIVER_ELF_FLAGS,CC,*1,The compiler takes -mabi=lp64s$(TCH_COMMA) but does not record the soft float ABI)
+        # Do not go through the GOT for external symbols where the compiler
+        # can help it. Clang had its flag before the architecture existed.
+        ifeq ($(TCH_CC_IS_CLANG),yes)
+            override CFLAGS += \
+                -fdirect-access-external-data
+        else
+            override CFLAGS += \
+                $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-mdirect-extern-access)
+        endif
+        # Clang called this code model "small" before the ISA's own name.
+        override CFLAGS += \
+            $(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,CC,-mcmodel=normal -mcmodel=small)
+    endif
 
-ifeq ($(call CC_HAS_COMPILE_FLAG,-fno-stack-clash-protection),1)
-    override CFLAGS += \
-        -fno-stack-clash-protection
-endif
-
-ifeq ($(call CC_HAS_COMPILE_FLAG,-fcf-protection=none),1)
-    override CFLAGS += \
-        -fcf-protection=none
-endif
-
-# GCC needs this flag for interrupt handlers and Clang below 3.9 has no
-# name for it, where only a long double could reach the x87.
-ifeq ($(call CC_HAS_COMPILE_FLAG,-mno-80387),1)
-    override CFLAGS += \
-        -mno-80387
-endif
-
-# Some compilers link static PIEs even when asked for -static, so pass
-# them -no-pie when linking if they support it.
-ifeq ($(call CC_HAS_LINK_FLAG,-no-pie),1)
+    # Some compilers link static PIEs even when asked for -static, so pass
+    # them -no-pie when linking if they support it, and tell the linker as
+    # well, as the compiler does not always pass this on.
     override LDFLAGS += \
-        -no-pie
-endif
-
-# Tell the linker as well, as the compiler does not always pass this on.
-ifeq ($(call LD_HAS_FLAG,-no-pie),1)
+        $(call TCH_DRIVER_HAS_LINK_FLAG,-no-pie)
     override LDFLAGS += \
-        -Wl,-no-pie
+        $(call TCH_LINKER_HAS_FLAG,-no-pie)
+
+    # Check that the linker links correctly, now that the flags are final,
+    # and follows linker scripts, as the build links with its own.
+    $(call TCH_TEST_LINK,script,$(FAILED_LINK_RETRY_FLAGS))
 endif
 
-# Use "find" to glob all *.c, *.S, and *.asm files in the tree and obtain the
-# object and header dependency file names.
-override SRCFILES := $(shell find -L src freestanding-lgrt/src -type f 2>/dev/null | LC_ALL=C sort)
+# Use "find" to glob all *.c, *.S, and *.asm files in the tree
+# (except the src/arch/* directories, as those are gonna be added
+# in the next step).
+override SRCFILES := $(shell find -L src freestanding-lgrt/src -type f ! -path 'src/arch/*' 2>/dev/null | LC_ALL=C sort)
+# Add architecture specific files, if they exist.
+override SRCFILES += $(shell find -L src/arch/$(ARCH) -type f 2>/dev/null | LC_ALL=C sort)
+# Obtain the object and header dependencies file names.
 override CFILES := $(filter %.c,$(SRCFILES))
 override ASFILES := $(filter %.S,$(SRCFILES))
+override OBJ := $(addprefix obj-$(ARCH)/,$(CFILES:.c=.c.o) $(ASFILES:.S=.S.o))
+override HEADER_DEPS := $(addprefix obj-$(ARCH)/,$(CFILES:.c=.c.d) $(ASFILES:.S=.S.d))
+ifeq ($(ARCH),x86_64)
 override NASMFILES := $(filter %.asm,$(SRCFILES))
-override OBJ := $(addprefix obj/,$(CFILES:.c=.c.o) $(ASFILES:.S=.S.o) $(NASMFILES:.asm=.asm.o))
-override HEADER_DEPS := $(addprefix obj/,$(CFILES:.c=.c.d) $(ASFILES:.S=.S.d) $(NASMFILES:.asm=.asm.d))
+override OBJ += $(addprefix obj-$(ARCH)/,$(NASMFILES:.asm=.asm.o))
+override HEADER_DEPS += $(addprefix obj-$(ARCH)/,$(NASMFILES:.asm=.asm.d))
+endif
 
 # Default target. This must come first, before header dependencies.
 .PHONY: all
-all: bin/$(OUTPUT)
+all: bin-$(ARCH)/$(OUTPUT)
 
 # Include header dependencies.
 -include $(HEADER_DEPS)
 
 # Each kind of file depends on records of the variables it is built with,
-# named after them. Each record gets its variable as set here, as target
-# specific values, like the -fno-lto below, would otherwise reach it
-# through the files depending on it.
-override VARSFILES := $(addprefix obj/,CC CFLAGS CPPFLAGS LDFLAGS NASMFLAGS)
-$(foreach f,$(VARSFILES),$(eval $(f): override $(notdir $(f)) := $$($(notdir $(f)))))
-
-# Remake the records that differ, compared here rather than by a recipe run
-# every time, so that make can still tell when there is nothing to be done.
-override CHANGED_VARSFILES := $(foreach f,$(VARSFILES),$(shell printf '%s\n' '$(subst ','\'',$($(notdir $(f))))' | cmp -s - $(f) 2>/dev/null || echo $(f)))
-.PHONY: FORCE
-FORCE:
-$(CHANGED_VARSFILES): FORCE
-$(VARSFILES):
-	@mkdir -p "$(dir $@)"
-	@printf '%s\n' '$(subst ','\'',$($(notdir $@)))' > $@
+# named after them, which the toolchain helper remakes when they change.
+override TCH_RECORDS := $(addprefix obj-$(ARCH)/,CC CFLAGS CPPFLAGS LDFLAGS OBJ)
+ifeq ($(ARCH),x86_64)
+override TCH_RECORDS += obj-$(ARCH)/NASM obj-$(ARCH)/NASMFLAGS
+endif
+ifneq ($(BUILD_GOALS),)
+    include gmake-toolchain-helper/records.mk
+endif
 
 # Link rules for the final executable.
-bin/$(OUTPUT): GNUmakefile obj/CC obj/CFLAGS obj/LDFLAGS linker-scripts/x86_64.lds $(OBJ)
+bin-$(ARCH)/$(OUTPUT): GNUmakefile obj-$(ARCH)/CC obj-$(ARCH)/CFLAGS obj-$(ARCH)/LDFLAGS obj-$(ARCH)/OBJ linker-scripts/$(ARCH).lds $(OBJ)
 	mkdir -p "$(dir $@)"
 	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJ) -o $@
 
 # The compiler may emit calls to the memory functions and the compiler
 # runtime that LTO does not account for, so never build those with LTO.
-obj/src/memory.c.o obj/freestanding-lgrt/src/freestanding-lgrt.c.o: override CFLAGS += -fno-lto
+obj-$(ARCH)/src/memory.c.o obj-$(ARCH)/freestanding-lgrt/src/freestanding-lgrt.c.o: override CFLAGS += -fno-lto
 
 # Compilation rules for *.c files.
-obj/%.c.o: %.c GNUmakefile obj/CC obj/CFLAGS obj/CPPFLAGS
+obj-$(ARCH)/%.c.o: %.c GNUmakefile obj-$(ARCH)/CC obj-$(ARCH)/CFLAGS obj-$(ARCH)/CPPFLAGS
 	mkdir -p "$(dir $@)"
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 # Compilation rules for *.S files.
-obj/%.S.o: %.S GNUmakefile obj/CC obj/CFLAGS obj/CPPFLAGS
+obj-$(ARCH)/%.S.o: %.S GNUmakefile obj-$(ARCH)/CC obj-$(ARCH)/CFLAGS obj-$(ARCH)/CPPFLAGS
 	mkdir -p "$(dir $@)"
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
+ifeq ($(ARCH),x86_64)
 # Compilation rules for *.asm (nasm) files.
-obj/%.asm.o: %.asm GNUmakefile obj/NASMFLAGS
+obj-$(ARCH)/%.asm.o: %.asm GNUmakefile obj-$(ARCH)/NASM obj-$(ARCH)/NASMFLAGS
 	mkdir -p "$(dir $@)"
-	nasm $(NASMFLAGS) -MD $(@:.o=.d) -MP $< -o $@
+	$(NASM) $(NASMFLAGS) -MD $(@:.o=.d) -MP $< -o $@
+endif
 
 # Remove object files and the final executable.
 .PHONY: clean
 clean:
-	rm -rf bin obj
+	rm -rf bin-$(ARCH) obj-$(ARCH)
 
 # Remove everything built and generated including downloaded dependencies.
 .PHONY: distclean
-distclean: clean
-	rm -rf .deps-obtained .cache compile_commands.json freestanding-c-hdrs freestanding-lgrt limine-protocol
+distclean:
+	rm -rf bin-* obj-* .deps-obtained .cache compile_commands.json freestanding-c-hdrs freestanding-lgrt gmake-toolchain-helper limine-protocol
 
 # Install the final built executable to its final on-root location. Not
 # install(1), which takes other arguments on illumos and Solaris.
 .PHONY: install
 install: all
 	mkdir -p "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)"
-	cp bin/$(OUTPUT) "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/"
-	chmod 644 "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/$(OUTPUT)"
+	cp bin-$(ARCH)/$(OUTPUT) "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/$(OUTPUT)-$(ARCH)"
+	chmod 644 "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/$(OUTPUT)-$(ARCH)"
 
 # Try to undo whatever the "install" target did.
 .PHONY: uninstall
 uninstall:
-	rm -f "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/$(OUTPUT)"
-	-rmdir "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)"
+	rm -f "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)/$(OUTPUT)-$(ARCH)"
+	rmdir "$(DESTDIR)$(PREFIX)/share/$(OUTPUT)" 2>/dev/null || :
