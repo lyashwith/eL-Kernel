@@ -10,6 +10,7 @@
 #include "keyboard.h"
 #include "boot_art.h"
 #include "buffer.h"
+#include "arch/x86_64/idt.h"
 
 __attribute__((used, section(".limine_requests")))
 static volatile uint64_t limine_base_revision[] =
