@@ -140,8 +140,10 @@ void kprintf(const char *format, ...)
     va_end(args);
 }
 
-size_t kscanf(char *buffer, size_t size)
-{
+size_t kscanf(char *buffer, size_t size){
+    if (size==0){
+        return 0;
+    }
     char c;
     size_t i;
 
